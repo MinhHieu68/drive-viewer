@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PMH Drive Viewer</title>
+<!--
+  PMH Drive Viewer — CHANGELOG
+  v1.1 (2026-12-20): Thêm "Lưu vào Drive của tôi" (sao chép file/thư mục được chia sẻ sang My Drive,
+                     thư mục "Đã lưu từ chia sẻ"). Đổi quyền sang drive (cần đăng nhập lại để cấp quyền).
+  v1.0 (2026-12-20): Đăng nhập Google, danh sách "Được chia sẻ với tôi", mở thư mục,
+                     tìm kiếm, lọc loại file, xem trước (ảnh/PDF/video/audio/văn bản/Google Docs),
+                     tải về từng file hoặc nhiều file, xuất Google Docs/Sheets/Slides.
+-->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#667085;--line:#e4e7ec;--ac:#2563eb;--ac2:#eff4ff;--dg:#d92d20;}
+@media(prefers-color-scheme:dark){:root{--bg:#10131a;--card:#181c26;--tx:#e8ebf2;--mut:#98a2b3;--line:#2a3040;--ac:#6b9bff;--ac2:#1d2740;--dg:#f97066;}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:17px;margin:0;flex:1;min-width:140px}
+h1 small{font-weight:500;color:var(--mut);font-size:11px;margin-left:6px;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:1px 6px}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600}
+button.sec{background:var(--ac2);color:var(--ac)}
+button.gh{background:transparent;color:var(--mut);padding:6px 10px;border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:980px;margin:0 auto;padding:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.panel h2{margin:0 0 8px;font-size:16px}
+.panel ol{padding-left:20px;color:var(--mut);font-size:14px;line-height:1.6;margin:8px 0}
+code{background:var(--ac2);color:var(--ac);padding:1px 5px;border-radius:5px;font-size:12.5px;word-break:break-all}
+input[type=text],input[type=search],select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:120px}
+.row>button{flex:0 0 auto}
+.crumbs{display:flex;gap:4px;flex-wrap:wrap;font-size:14px;margin:10px 0;color:var(--mut)}
+.crumbs a{color:var(--ac);cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.item.sel{outline:2px solid var(--ac)}
+.thumb{height:100px;background:var(--ac2);display:flex;align-items:center;justify-content:center;font-size:38px;cursor:pointer;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.meta{padding:8px 10px;font-size:13px;flex:1}
+.meta b{display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;font-weight:600}
+.meta span{color:var(--mut);font-size:12px;display:block;margin-top:2px}
+.acts{display:flex;border-top:1px solid var(--line)}
+.acts button{flex:1;background:transparent;color:var(--ac);border-radius:0;padding:8px;font-size:13px}
+.acts button+button{border-left:1px solid var(--line)}
+.chk{position:absolute;top:6px;left:6px;width:20px;height:20px;accent-color:var(--ac)}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.err{color:var(--dg);font-size:14px;margin:8px 0}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:20;display:none;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#modal.on{display:flex}
+.mbar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--card);flex-wrap:wrap}
+.mbar b{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbody{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:8px;min-height:0}
+.mbody img,.mbody video{max-width:100%;max-height:100%}
+.mbody iframe{width:100%;height:100%;border:0;background:#fff;border-radius:8px}
+.mbody pre{background:var(--card);padding:14px;border-radius:10px;max-width:100%;overflow:auto;white-space:pre-wrap;word-break:break-word;align-self:flex-start;width:100%;font-size:13px}
+.mbody .msg{color:#fff;text-align:center}
+#bulk{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:8px;align-items:center;z-index:6}
+#bulk.on{display:flex}
+#bulk span{flex:1;font-size:14px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:#1d2330;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;display:none;z-index:30;max-width:90%}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--tx);max-width:420px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📂 PMH Drive Viewer <small id="ver">v1.1</small></h1>
+  <span id="who" style="font-size:13px;color:var(--mut)"></span>
+  <button id="btnLogin" class="sec">Đăng nhập Google</button>
+  <button id="btnLogout" class="gh" style="display:none">Đăng xuất</button>
+  <button id="btnCfg" class="gh" title="Cài đặt">⚙️</button>
+</header>
+
+<main>
+  <section id="setup" class="panel" style="display:none">
+    <h2>Thiết lập lần đầu</h2>
+    <ol>
+      <li>Vào <code>console.cloud.google.com</code> → tạo project → bật <b>Google Drive API</b>.</li>
+      <li>Màn hình OAuth consent: chọn <i>External</i>, thêm <code>pmhieu68@gmail.com</code> vào <i>Test users</i>.</li>
+      <li>Credentials → <i>Create OAuth client ID</i> → loại <b>Web application</b>. Ở <i>Authorized JavaScript origins</i> thêm địa chỉ nơi bạn mở file này (ví dụ <code>http://localhost:8000</code> hoặc trang GitHub Pages của bạn).</li>
+      <li>Ở mục <i>Scopes</i> của màn hình consent, thêm <code>.../auth/drive</code> (cần để lưu file vào Drive của bạn).</li>
+      <li>Dán <b>Client ID</b> vào ô bên dưới.</li>
+    </ol>
+    <div class="row">
+      <input type="text" id="cid" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off">
+      <button id="saveCid">Lưu</button>
+    </div>
+    <div class="err" id="cfgErr"></div>
+  </section>
+
+  <section id="app" style="display:none">
+    <div class="row">
+      <input type="search" id="q" placeholder="Tìm theo tên file…">
+      <select id="type">
+        <option value="">Tất cả loại</option>
+        <option value="image">Ảnh</option>
+        <option value="pdf">PDF</option>
+        <option value="video">Video</option>
+        <option value="audio">Âm thanh</option>
+        <option value="gdoc">Google Docs/Sheets/Slides</option>
+        <option value="folder">Thư mục</option>
+      </select>
+      <button id="btnRefresh" class="sec">Làm mới</button>
+    </div>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="err" id="err"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" style="display:none">Không có file nào.</div>
+    <div class="row" style="margin-top:14px;justify-content:center">
+      <button id="more" class="sec" style="display:none">Tải thêm</button>
+    </div>
+    <div style="height:70px"></div>
+  </section>
+</main>
+
+<div id="bulk"><span id="bulkN"></span><button id="bulkDl">⬇ Tải đã chọn</button><button id="bulkSave" class="sec">💾 Lưu vào Drive</button><button id="bulkClr" class="gh">Bỏ chọn</button></div>
+
+<div id="modal">
+  <div class="mbar">
+    <b id="mTitle"></b>
+    <select id="mExp" style="display:none;width:auto;flex:0 0 auto"></select>
+    <button id="mSave" class="sec">💾 Lưu vào Drive</button>
+    <button id="mDl">⬇ Tải về</button>
+    <a id="mOpen" target="_blank" rel="noopener" style="display:none"><button class="sec">Mở trong Drive</button></a>
+    <button id="mClose" class="gh">✕ Đóng</button>
+  </div>
+  <div class="mbody" id="mBody"></div>
+</div>
+
+<div id="toast"></div>
+
+<dialog id="about">
+  <h3 style="margin-top:0">PMH Drive Viewer v1.1</h3>
+  <p style="font-size:14px;color:var(--mut);line-height:1.5">
+    <b>v1.1</b> — Thêm “Lưu vào Drive của tôi” (sao chép file và thư mục sang My Drive).<br><b>v1.0</b> — Đăng nhập Google, xem mục "Được chia sẻ với tôi", mở thư mục, tìm kiếm, lọc loại file,
+    xem trước, tải về từng file hoặc nhiều file, xuất Google Docs/Sheets/Slides sang PDF/Office.<br><br>
+    Ứng dụng dùng quyền <code>drive</code> để sao chép file vào Drive của bạn; không xóa hay sửa file gốc. Token chỉ lưu trong bộ nhớ trình duyệt.
+  </p>
+  <button onclick="document.getElementById('about').close()">Đóng</button>
+</dialog>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+const SCOPE = 'https://www.googleapis.com/auth/drive';
+const SAVE_FOLDER = 'Đã lưu từ chia sẻ';
+const HINT = 'pmhieu68@gmail.com';
+const API = 'https://www.googleapis.com/drive/v3';
+const GA = 'application/vnd.google-apps.';
+const EXPORTS = {
+  document: [['PDF','application/pdf','pdf'],['Word (.docx)','application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx'],['Văn bản (.txt)','text/plain','txt']],
+  spreadsheet: [['PDF','application/pdf','pdf'],['Excel (.xlsx)','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'],['CSV','text/csv','csv']],
+  presentation: [['PDF','application/pdf','pdf'],['PowerPoint (.pptx)','application/vnd.openxmlformats-officedocument.presentationml.presentation','pptx']],
+  drawing: [['PDF','application/pdf','pdf'],['PNG','image/png','png']]
+};
+const $ = id => document.getElementById(id);
+let token = null, tokenExp = 0, tokenClient = null;
+let stack = [{id:null, name:'Được chia sẻ với tôi'}];
+let nextPage = null, files = [], selected = new Map(), curFile = null, curUrl = null;
+
+function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){return null;} }
+function toast(t){ const e=$('toast'); e.textContent=t; e.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>e.style.display='none',2800); }
+function fmtSize(b){ if(!b) return ''; b=+b; const u=['B','KB','MB','GB']; let i=0; while(b>=1024&&i<3){b/=1024;i++;} return b.toFixed(i?1:0)+' '+u[i]; }
+function fmtDate(s){ return s? new Date(s).toLocaleDateString('vi-VN'):''; }
+function icon(m){
+  if(m===GA+'folder') return '📁'; if(m.startsWith('image/')) return '🖼️'; if(m==='application/pdf') return '📕';
+  if(m.startsWith('video/')) return '🎬'; if(m.startsWith('audio/')) return '🎵';
+  if(m===GA+'document') return '📝'; if(m===GA+'spreadsheet') return '📊'; if(m===GA+'presentation') return '📽️';
+  if(m.includes('zip')||m.includes('compressed')) return '🗜️'; if(m.startsWith('text/')) return '📄'; return '📎';
+}
+
+/* ---------- Auth ---------- */
+function init(){
+  const cid = store('pmh_drive_cid');
+  if(!cid){ $('setup').style.display='block'; return; }
+  $('cid').value = cid;
+  const wait = setInterval(()=>{
+    if(window.google && google.accounts && google.accounts.oauth2){
+      clearInterval(wait);
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: cid, scope: SCOPE, login_hint: HINT,
+        callback: r => {
+          if(r.error){ $('err').textContent='Đăng nhập lỗi: '+r.error; return; }
+          token = r.access_token; tokenExp = Date.now() + (r.expires_in-60)*1000;
+          onLogin();
+        }
+      });
+    }
+  },200);
+}
+function login(prompt){
+  if(!tokenClient){ toast('Chưa tải xong thư viện Google, hãy thử lại'); return; }
+  tokenClient.requestAccessToken({prompt: prompt||''});
+}
+function onLogin(){
+  $('btnLogin').style.display='none'; $('btnLogout').style.display='';
+  $('who').textContent = HINT; $('setup').style.display='none'; $('app').style.display='block';
+  load(true);
+}
+async function ensureToken(){
+  if(token && Date.now()<tokenExp) return;
+  await new Promise((res,rej)=>{
+    const old = tokenClient.callback;
+    tokenClient.callback = r=>{ tokenClient.callback=old; if(r.error) return rej(new Error(r.error)); token=r.access_token; tokenExp=Date.now()+(r.expires_in-60)*1000; res(); };
+    tokenClient.requestAccessToken({prompt:''});
+  });
+}
+async function gfetch(url){
+  await ensureToken();
+  const r = await fetch(url,{headers:{Authorization:'Bearer '+token}});
+  if(!r.ok){ let m=r.status+''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(m); }
+  return r;
+}
+
+/* ---------- Listing ---------- */
+function buildQ(){
+  const cur = stack[stack.length-1];
+  const parts = ['trashed=false'];
+  parts.push(cur.id ? `'${cur.id}' in parents` : 'sharedWithMe=true');
+  const s = $('q').value.trim().replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  if(s) parts.push(`name contains '${s}'`);
+  const t = $('type').value;
+  if(t==='image') parts.push("mimeType contains 'image/'");
+  if(t==='pdf') parts.push("mimeType='application/pdf'");
+  if(t==='video') parts.push("mimeType contains 'video/'");
+  if(t==='audio') parts.push("mimeType contains 'audio/'");
+  if(t==='folder') parts.push(`mimeType='${GA}folder'`);
+  if(t==='gdoc') parts.push(`(mimeType='${GA}document' or mimeType='${GA}spreadsheet' or mimeType='${GA}presentation')`);
+  return parts.join(' and ');
+}
+async function load(reset){
+  if(reset){ files=[]; nextPage=null; $('grid').innerHTML=''; }
+  $('err').textContent=''; renderCrumbs();
+  const cur = stack[stack.length-1];
+  const p = new URLSearchParams({
+    q: buildQ(), pageSize:'40', supportsAllDrives:'true', includeItemsFromAllDrives:'true',
+    fields:'nextPageToken,files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,shortcutDetails)',
+    orderBy: cur.id ? 'folder,name' : 'sharedWithMeTime desc'
+  });
+  if(nextPage) p.set('pageToken', nextPage);
+  $('more').disabled=true;
+  try{
+    const r = await (await gfetch(API+'/files?'+p)).json();
+    nextPage = r.nextPageToken||null;
+    files = files.concat(r.files||[]);
+    render(r.files||[]);
+  }catch(e){ $('err').textContent='Lỗi: '+e.message; }
+  $('more').disabled=false; $('more').style.display = nextPage?'':'none';
+  $('empty').style.display = files.length?'none':'block';
+}
+function renderCrumbs(){
+  const c=$('crumbs'); c.innerHTML='';
+  stack.forEach((s,i)=>{
+    const a=document.createElement(i===stack.length-1?'b':'a'); a.textContent=s.name;
+    if(i<stack.length-1) a.onclick=()=>{ stack=stack.slice(0,i+1); load(true); };
+    c.appendChild(a); if(i<stack.length-1) c.appendChild(document.createTextNode(' › '));
+  });
+}
+function render(batch){
+  const g=$('grid');
+  batch.forEach(f=>{
+    const isFolder = f.mimeType===GA+'folder';
+    const d=document.createElement('div'); d.className='item'; d.dataset.id=f.id;
+    if(!isFolder){
+      const cb=document.createElement('input'); cb.type='checkbox'; cb.className='chk';
+      cb.checked=selected.has(f.id);
+      cb.onchange=()=>{ cb.checked?selected.set(f.id,f):selected.delete(f.id); d.classList.toggle('sel',cb.checked); updBulk(); };
+      d.appendChild(cb);
+    }
+    const th=document.createElement('div'); th.className='thumb';
+    if(f.thumbnailLink && !isFolder){ const im=document.createElement('img'); im.referrerPolicy='no-referrer'; im.loading='lazy'; im.src=f.thumbnailLink; im.onerror=()=>{th.textContent=icon(f.mimeType);}; th.appendChild(im); }
+    else th.textContent=icon(f.mimeType);
+    th.onclick=()=> isFolder? openFolder(f) : preview(f);
+    d.appendChild(th);
+    const m=document.createElement('div'); m.className='meta';
+    const b=document.createElement('b'); b.textContent=f.name;
+    const s=document.createElement('span'); s.textContent=[isFolder?'Thư mục':fmtSize(f.size), fmtDate(f.modifiedTime)].filter(Boolean).join(' · ');
+    m.append(b,s); d.appendChild(m);
+    const a=document.createElement('div'); a.className='acts';
+    const sv=document.createElement('button'); sv.textContent='💾'; sv.title='Lưu vào Drive của tôi'; sv.onclick=()=>saveToDrive([f]);
+    if(isFolder){ const o=document.createElement('button'); o.textContent='Mở'; o.onclick=()=>openFolder(f); a.append(o,sv); }
+    else{
+      const v=document.createElement('button'); v.textContent='Xem'; v.onclick=()=>preview(f);
+      const dl=document.createElement('button'); dl.textContent='Tải'; dl.onclick=()=>download(f);
+      a.append(v,sv,dl);
+    }
+    d.appendChild(a); g.appendChild(d);
+  });
+}
+function openFolder(f){ stack.push({id:f.id,name:f.name}); $('q').value=''; load(true); }
+function updBulk(){ const n=selected.size; $('bulk').classList.toggle('on',n>0); $('bulkN').textContent=n+' file đã chọn'; }
+
+/* ---------- Download / Preview ---------- */
+function extFor(m){ return (EXPORTS[m.replace(GA,'')]||[[ , , 'pdf']])[0][2]; }
+async function getBlob(f, exportMime){
+  const url = exportMime
+    ? `${API}/files/${f.id}/export?mimeType=${encodeURIComponent(exportMime)}`
+    : `${API}/files/${f.id}?alt=media&supportsAllDrives=true`;
+  return (await gfetch(url)).blob();
+}
+function saveBlob(blob,name){
+  const u=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+async function download(f, exp){
+  try{
+    toast('Đang tải: '+f.name);
+    const isG = f.mimeType.startsWith(GA);
+    let name=f.name, em=null;
+    if(isG){
+      const list=EXPORTS[f.mimeType.replace(GA,'')];
+      if(!list){ toast('Loại file này không hỗ trợ tải'); return; }
+      const pick = exp ? list.find(x=>x[1]===exp) : list[0];
+      em=pick[1]; if(!name.toLowerCase().endsWith('.'+pick[2])) name+='.'+pick[2];
+    }
+    saveBlob(await getBlob(f,em),name);
+    toast('Đã tải xong: '+name);
+  }catch(e){ toast('Lỗi tải: '+e.message); }
+}
+async function downloadSelected(){
+  const arr=[...selected.values()];
+  for(const f of arr){ await download(f); await new Promise(r=>setTimeout(r,500)); }
+}
+function closeModal(){ $('modal').classList.remove('on'); $('mBody').innerHTML=''; if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;} curFile=null; }
+async function preview(f){
+  curFile=f; $('modal').classList.add('on'); $('mTitle').textContent=f.name;
+  const body=$('mBody'); body.innerHTML='<div class="msg">Đang tải…</div>';
+  const open=$('mOpen'); open.style.display=f.webViewLink?'':'none'; if(f.webViewLink) open.href=f.webViewLink;
+  const sel=$('mExp'); sel.innerHTML='';
+  const isG=f.mimeType.startsWith(GA), list=EXPORTS[f.mimeType.replace(GA,'')];
+  sel.style.display=(isG&&list)?'':'none';
+  if(isG&&list) list.forEach(x=>{ const o=document.createElement('option'); o.value=x[1]; o.textContent=x[0]; sel.appendChild(o); });
+  try{
+    const m=f.mimeType; let blob, kind;
+    if(isG){
+      if(!list){ body.innerHTML='<div class="msg">Không xem trước được loại file này.<br>Dùng “Mở trong Drive”.</div>'; return; }
+      blob=await getBlob(f,'application/pdf'); kind='pdf';
+    } else if(m.startsWith('image/')) kind='image';
+    else if(m==='application/pdf') kind='pdf';
+    else if(m.startsWith('video/')) kind='video';
+    else if(m.startsWith('audio/')) kind='audio';
+    else if(m.startsWith('text/')||m==='application/json'||m==='application/xml') kind='text';
+    else{ body.innerHTML='<div class="msg">Không xem trước được định dạng này.<br>Hãy dùng “Tải về” hoặc “Mở trong Drive”.</div>'; return; }
+    if(!blob){
+      if(+f.size>150*1024*1024){ body.innerHTML='<div class="msg">File quá lớn để xem trước ('+fmtSize(f.size)+').<br>Hãy dùng “Tải về”.</div>'; return; }
+      blob=await getBlob(f);
+    }
+    if(!curFile||curFile.id!==f.id) return;
+    body.innerHTML='';
+    if(kind==='text'){ const p=document.createElement('pre'); p.textContent=(await blob.text()).slice(0,200000); body.appendChild(p); return; }
+    curUrl=URL.createObjectURL(kind==='pdf'?new Blob([blob],{type:'application/pdf'}):blob);
+    let el;
+    if(kind==='image'){ el=document.createElement('img'); el.src=curUrl; }
+    else if(kind==='pdf'){ el=document.createElement('iframe'); el.src=curUrl; }
+    else{ el=document.createElement(kind); el.controls=true; el.src=curUrl; if(kind==='audio') el.style.width='100%'; }
+    body.appendChild(el);
+  }catch(e){ body.innerHTML=''; const d=document.createElement('div'); d.className='msg'; d.textContent='Lỗi: '+e.message; body.appendChild(d); }
+}
+
+/* ---------- Lưu vào Drive của tôi ---------- */
+async function gpost(url, body){
+  await ensureToken();
+  const r = await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){ let m=r.status+''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(m); }
+  return r.json();
+}
+async function getSaveFolder(){
+  const q=`name='${SAVE_FOLDER}' and mimeType='${GA}folder' and 'root' in parents and trashed=false`;
+  const r=await (await gfetch(API+'/files?'+new URLSearchParams({q,fields:'files(id)'}))).json();
+  if(r.files&&r.files.length) return r.files[0].id;
+  return (await gpost(API+'/files?fields=id',{name:SAVE_FOLDER,mimeType:GA+'folder'})).id;
+}
+async function copyItem(f,parent,counter){
+  if(f.mimeType===GA+'folder'){
+    const nf=await gpost(API+'/files?fields=id&supportsAllDrives=true',{name:f.name,mimeType:GA+'folder',parents:[parent]});
+    let pt=null;
+    do{
+      const p=new URLSearchParams({q:`'${f.id}' in parents and trashed=false`,pageSize:'100',fields:'nextPageToken,files(id,name,mimeType)',supportsAllDrives:'true',includeItemsFromAllDrives:'true'});
+      if(pt) p.set('pageToken',pt);
+      const r=await (await gfetch(API+'/files?'+p)).json();
+      for(const c of (r.files||[])) await copyItem(c,nf.id,counter);
+      pt=r.nextPageToken;
+    }while(pt);
+  }else{
+    await gpost(`${API}/files/${f.id}/copy?supportsAllDrives=true&fields=id`,{name:f.name,parents:[parent]});
+    counter.n++; toast('Đã lưu '+counter.n+' file…');
+  }
+}
+async function saveToDrive(list){
+  try{
+    toast('Đang lưu vào Drive…');
+    const parent=await getSaveFolder(), counter={n:0};
+    for(const f of list) await copyItem(f,parent,counter);
+    toast(`Đã lưu ${counter.n} file vào My Drive › ${SAVE_FOLDER}`);
+  }catch(e){
+    toast('Lỗi lưu: '+e.message+(/insufficient|scope|permission/i.test(e.message)?' (hãy đăng xuất và đăng nhập lại để cấp quyền mới)':''));
+  }
+}
+
+/* ---------- Events ---------- */
+$('btnLogin').onclick=()=>login('consent');
+$('btnLogout').onclick=()=>{
+  if(token && window.google) google.accounts.oauth2.revoke(token,()=>{});
+  token=null; $('app').style.display='none'; $('btnLogout').style.display='none'; $('btnLogin').style.display=''; $('who').textContent='';
+};
+$('btnCfg').onclick=()=>{ $('setup').style.display = $('setup').style.display==='none'?'block':'none'; };
+$('saveCid').onclick=()=>{
+  const v=$('cid').value.trim();
+  if(!/\.apps\.googleusercontent\.com$/.test(v)){ $('cfgErr').textContent='Client ID không hợp lệ.'; return; }
+  store('pmh_drive_cid',v); $('cfgErr').textContent=''; toast('Đã lưu. Đang tải lại…'); setTimeout(()=>location.reload(),600);
+};
+$('btnRefresh').onclick=()=>load(true);
+$('more').onclick=()=>load(false);
+$('type').onchange=()=>load(true);
+let qt; $('q').oninput=()=>{ clearTimeout(qt); qt=setTimeout(()=>load(true),450); };
+$('mClose').onclick=closeModal;
+$('mDl').onclick=()=>{ if(curFile) download(curFile, $('mExp').style.display==='none'?null:$('mExp').value); };
+$('bulkDl').onclick=downloadSelected;
+$('bulkSave').onclick=()=>saveToDrive([...selected.values()]);
+$('mSave').onclick=()=>{ if(curFile) saveToDrive([curFile]); };
+$('bulkClr').onclick=()=>{ selected.clear(); document.querySelectorAll('.item.sel').forEach(e=>e.classList.remove('sel')); document.querySelectorAll('.chk').forEach(c=>c.checked=false); updBulk(); };
+$('ver').onclick=()=>$('about').showModal();
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+init();
+</script>
+</body>
+</html>
